@@ -57,5 +57,5 @@ def get_status():
 
 if __name__ == '__main__':
     # Run on host 0.0.0.0, port 5000 structure
-    print("Starting Teacher Availability System... (ESP32 IP: 10.126.63.187)")
+    print("Starting Teacher Availability System... (ESP32 IP: 172.20.137.241  )")
     app.run(host="0.0.0.0", port=5000, debug=True)
