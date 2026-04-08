@@ -5,10 +5,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/status': {
-        target: 'http://localhost:5000',
-        changeOrigin: true
-      }
+      '/status': 'http://localhost:5000',
+      '/login': 'http://localhost:5000',
+      '/signup': 'http://localhost:5000',
+      '/timetable': 'http://localhost:5000',
     }
   }
 })

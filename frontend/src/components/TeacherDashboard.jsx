@@ -10,9 +10,12 @@ const DND_TIMES = [
   { label: '2h', val: 120 * 60 },
 ];
 
-export default function TeacherDashboard({ data, onStatusChange, onPostMessage }) {
+export default function TeacherDashboard({ data, onStatusChange, onPostMessage, onLogout }) {
   const [showDndPrompt, setShowDndPrompt] = useState(false);
   const [messageText, setMessageText] = useState('');
+  const [uploadLoading, setUploadLoading] = useState(false);
+  const [uploadSuccess, setUploadSuccess] = useState(false);
+  const userName = localStorage.getItem('userName') || 'Faculty Member';
 
   const handleStatusClick = (status) => {
     if (status === 'BUSY') {
@@ -36,6 +39,38 @@ export default function TeacherDashboard({ data, onStatusChange, onPostMessage }
     }
   };
 
+  const handleTimetableUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setUploadLoading(true);
+    setUploadSuccess(false);
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      const base64String = reader.result;
+      try {
+        const res = await fetch('/timetable', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          },
+          body: JSON.stringify({ image: base64String })
+        });
+        if (res.ok) {
+          setUploadSuccess(true);
+          setTimeout(() => setUploadSuccess(false), 3000);
+        }
+      } catch (err) {
+        console.error('Upload failed', err);
+      } finally {
+        setUploadLoading(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   return (
     <div className="dashboard-container">
       <div style={{
@@ -55,9 +90,24 @@ export default function TeacherDashboard({ data, onStatusChange, onPostMessage }
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ color: '#1e293b', fontSize: '1rem', fontWeight: 700 }}>Prof. Sarah Wilson</div>
+            <div style={{ color: '#1e293b', fontSize: '1rem', fontWeight: 700 }}>{userName}</div>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Computer Science Dept.</div>
           </div>
+          <button 
+            onClick={onLogout}
+            style={{ 
+              padding: '0.5rem 1rem', 
+              borderRadius: '10px', 
+              border: '1px solid #e2e8f0', 
+              background: 'white',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              color: 'var(--color-red)'
+            }}
+          >
+            Logout
+          </button>
           <StatusBadge status={data.status} />
         </div>
       </div>
@@ -121,6 +171,47 @@ export default function TeacherDashboard({ data, onStatusChange, onPostMessage }
               </div>
             </div>
           )}
+
+          {/* New Timetable Upload Section */}
+          <div style={{ marginTop: '2.5rem', borderTop: '1px solid #f1f5f9', paddingTop: '1.5rem' }}>
+            <h3 style={{ margin: '0 0 1rem 0', fontSize: '1rem', fontWeight: 800 }}>Manage Timetable</h3>
+            <div style={{ 
+              border: '2px dashed #e2e8f0', 
+              borderRadius: '16px', 
+              padding: '1.5rem', 
+              textAlign: 'center',
+              position: 'relative',
+              background: uploadLoading ? '#f8fafc' : 'white'
+            }}>
+              {uploadLoading ? (
+                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-purple)' }}>Uploading...</div>
+              ) : (
+                <>
+                  {uploadSuccess ? (
+                    <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-green)' }}>✅ Timetable Updated!</div>
+                  ) : (
+                    <>
+                      <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>📁</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>Upload timetable image (JPG, PNG)</div>
+                      <label style={{ 
+                        display: 'inline-block',
+                        padding: '8px 16px',
+                        background: 'var(--color-primary-light)',
+                        color: 'var(--color-primary)',
+                        borderRadius: '8px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}>
+                        Select File
+                        <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleTimetableUpload} />
+                      </label>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Center: Real-time Status */}
@@ -150,7 +241,7 @@ export default function TeacherDashboard({ data, onStatusChange, onPostMessage }
                 style={{ 
                   width: '100%', 
                   minHeight: '80px', 
-                  padding: '0.8rem', 
+                  padding: '1.8rem 0.8rem 0.8rem 0.8rem', 
                   borderRadius: '14px', 
                   border: '2px solid #f1f5f9', 
                   fontFamily: 'inherit', 

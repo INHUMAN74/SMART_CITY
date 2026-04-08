@@ -1,12 +1,29 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import PresenceScope from './PresenceScope';
 import StatusBadge from './StatusBadge';
 import DurationCard from './DurationCard';
 import TeacherPanel from './TeacherPanel';
-import BroadcastPanel from './BroadcastPanel';
 import LiveLandscape from './LiveLandscape';
 
-export default function StudentDashboard({ data, onStatusChange, teacherMessages }) {
+export default function StudentDashboard({ data, teacherMessages, onLogout }) {
+  const [timetable, setTimetable] = useState(null);
+  const userName = localStorage.getItem('userName') || 'Student Member';
+
+  useEffect(() => {
+    const fetchTimetable = async () => {
+      try {
+        const res = await fetch('/timetable');
+        if (res.ok) {
+          const json = await res.json();
+          setTimetable(json);
+        }
+      } catch (err) {
+        console.error('Error fetching timetable:', err);
+      }
+    };
+    fetchTimetable();
+  }, []);
+
   return (
     <div className="dashboard-container">
       <div style={{
@@ -26,9 +43,24 @@ export default function StudentDashboard({ data, onStatusChange, teacherMessages
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ color: '#1e293b', fontSize: '1rem', fontWeight: 700 }}>Real-time Gateway</div>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Faculty Availability Radar</div>
+            <div style={{ color: '#1e293b', fontSize: '1rem', fontWeight: 700 }}>{userName}</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Academic Session: 2024-25</div>
           </div>
+          <button 
+            onClick={onLogout}
+            style={{ 
+              padding: '0.5rem 1rem', 
+              borderRadius: '10px', 
+              border: '1px solid #e2e8f0', 
+              background: 'white',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              color: 'var(--color-red)'
+            }}
+          >
+            Logout
+          </button>
           <StatusBadge status={data.status} />
         </div>
       </div>
@@ -37,9 +69,27 @@ export default function StudentDashboard({ data, onStatusChange, teacherMessages
 
       <div className="dashboard-layout" style={{ marginTop: '2.5rem' }}>
         
-        {/* Left: Faculty Directory */}
-        <div className="panel glass-panel">
-          <TeacherPanel messages={teacherMessages} />
+        {/* Left: Faculty Directory & Timetable */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div className="panel glass-panel">
+            <TeacherPanel messages={teacherMessages} />
+          </div>
+          
+          <div className="panel glass-panel">
+            <h3 style={{ marginTop: 0, marginBottom: '1.5rem', fontSize: '1.25rem', fontWeight: 800 }}>Class Schedule</h3>
+            {timetable ? (
+              <div style={{ borderRadius: '14px', overflow: 'hidden', border: '1px solid #f1f5f9' }}>
+                <img src={timetable.image} alt="Teacher Timetable" style={{ width: '100%', display: 'block' }} />
+                <div style={{ padding: '0.75rem', background: 'white', fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'center', borderTop: '1px solid #f1f5f9' }}>
+                  Last updated: {new Date(timetable.updated_at).toLocaleString()}
+                </div>
+              </div>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-muted)', fontSize: '0.85rem', background: '#f8fafc', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
+                No timetable uploaded yet by the faculty coordinator.
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Center: Radar scanner */}
