@@ -37,6 +37,7 @@ except Exception as e:
 users_collection = db.users
 status_collection = db.status
 timetable_collection = db.timetable
+messages_collection = db.messages
 
 # --- Utilities ---
 
@@ -122,19 +123,25 @@ def login():
     })
 
 @app.route('/status', methods=['POST'])
-def update_status():
+@token_required
+def update_status(current_user):
     data = request.json
     if not data or 'status' not in data:
         return jsonify({"error": "Bad Request"}), 400
     
+    if current_user['role'] != 'teacher':
+        return jsonify({"error": "Unauthorized"}), 403
+
     new_status = data['status']
     current_time = time.time()
+    teacher_id = str(current_user['_id'])
     
-    # Get current state from DB
-    current_state = status_collection.find_one({"type": "teacher_status"})
+    # Get current state from DB for this specific teacher
+    current_state = status_collection.find_one({"teacher_id": teacher_id})
     if not current_state:
         current_state = {
-            "type": "teacher_status",
+            "teacher_id": teacher_id,
+            "teacher_name": current_user['name'],
             "status": "NOT_PRESENT",
             "last_change_time": current_time,
             "last_seen_time": current_time,
@@ -142,6 +149,7 @@ def update_status():
         }
     
     current_state["last_seen_time"] = current_time
+    current_state["teacher_name"] = current_user['name'] # Ensure name is synced
     
     if new_status != current_state["status"]:
         # Record to history
@@ -159,7 +167,7 @@ def update_status():
         current_state["last_change_time"] = current_time
         
     status_collection.update_one(
-        {"type": "teacher_status"}, 
+        {"teacher_id": teacher_id}, 
         {"$set": current_state}, 
         upsert=True
     )
@@ -169,11 +177,13 @@ def update_status():
 @app.route('/status', methods=['GET'])
 def get_status():
     current_time = time.time()
-    state = status_collection.find_one({"type": "teacher_status"})
+    # For now, get the most recently updated teacher status
+    state = status_collection.find_one(sort=[("last_seen_time", -1)])
     
     if not state:
         return jsonify({
             "status": "NOT_PRESENT",
+            "teacher_name": "Faculty Coordinator",
             "since": get_iso_time(current_time),
             "duration_seconds": 0,
             "last_seen": get_iso_time(current_time),
@@ -182,11 +192,45 @@ def get_status():
         
     return jsonify({
         "status": state["status"],
+        "teacher_name": state.get("teacher_name", "Academic Staff"),
         "since": get_iso_time(state["last_change_time"]),
         "duration_seconds": current_time - state["last_change_time"],
         "last_seen": get_iso_time(state["last_seen_time"]),
         "history": state.get("history", [])
     })
+
+@app.route('/messages', methods=['POST'])
+@token_required
+def post_message(current_user):
+    if current_user['role'] != 'teacher':
+        return jsonify({"error": "Unauthorized"}), 403
+    
+    data = request.json
+    if not data or 'text' not in data:
+        return jsonify({"error": "Message text required"}), 400
+    
+    message = {
+        "teacher_id": str(current_user['_id']),
+        "teacher_name": current_user['name'],
+        "text": data['text'],
+        "timestamp": datetime.utcnow()
+    }
+    
+    messages_collection.insert_one(message)
+    return jsonify({"ok": True})
+
+@app.route('/messages', methods=['GET'])
+def get_messages():
+    # Get last 10 messages
+    messages = list(messages_collection.find().sort("timestamp", -1).limit(10))
+    formatted = []
+    for m in messages:
+        formatted.append({
+            "teacher": m['teacher_name'],
+            "text": m['text'],
+            "timestamp": m['timestamp'].strftime("%H:%M")
+        })
+    return jsonify(formatted)
 
 @app.route('/timetable', methods=['POST'])
 @token_required

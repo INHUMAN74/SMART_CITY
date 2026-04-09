@@ -38,7 +38,9 @@ export default function StudentDashboard({ data, teacherMessages, onLogout }) {
           </div>
           <div>
             <h1 style={{margin: 0, fontSize: '1.5rem', color: '#1e293b', fontWeight: 800}}>EduStatus</h1>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Central Student Hub</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Tracking: <span style={{ color: 'var(--color-purple)' }}>{data.teacher_name || 'Faculty Coordinator'}</span>
+            </div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
